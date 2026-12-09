@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Application submitted | Jobgenie</title>
+    <link rel="stylesheet" href="{% static 'delivery/style.css' %}">
+</head>
+<body>
+    <main class="dashboard">
+        <header class="dashboard-header">
+            <div>
+                <p class="eyebrow">Jobgenie / Job application</p>
+                <h1>Application submitted</h1>
+                <p class="dashboard-welcome">
+                    Your application for <strong>{{ application.job.job_title }}</strong>
+                    at {{ application.job.company_name }} has been received.
+                </p>
+            </div>
+        </header>
+
+        <nav class="dashboard-actions" aria-label="Application navigation">
+            <a class="btn" href="{% url 'application_history' username %}">View my applications</a>
+            <a class="btn btn-secondary" href="{% url 'job_seeker_home' username %}">Back to jobs</a>
+        </nav>
+    </main>
+</body>
+</html>
