@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: jobgenie-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r jobgenie/requirements.txt
+    startCommand: cd jobgenie && python manage.py migrate --noinput && python manage.py bootstrap_render_admin && gunicorn jobgenie.wsgi:application --bind 0.0.0.0:$PORT --workers 1
+    healthCheckPath: /api/csrf/
+    disk:
+      name: jobgenie-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: JOBGENIE_INITIAL_ADMIN_PASSWORD
+        sync: false
+      - key: DJANGO_DB_PATH
+        value: /var/data/db.sqlite3
+      - key: MEDIA_ROOT
+        value: /var/data/media
+      - key: JOBGENIE_STREAMLIT_HOST
+        fromService:
+          type: web
+          name: jobgenie-ui
+          property: host
+
+  - type: web
+    name: jobgenie-ui
+    runtime: python
+    plan: free
+    buildCommand: pip install -r jobgenie/requirements.txt
+    startCommand: streamlit run jobgenie/landingpage.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: JOBGENIE_API_HOST
+        fromService:
+          type: web
+          name: jobgenie-api
+          property: host

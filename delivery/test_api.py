@@ -1,8 +1,10 @@
 import json
+import os
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from django.core.cache import cache
+from django.core.management import call_command, CommandError
 from django.test import override_settings
 from django.test import Client, TestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -83,6 +85,22 @@ class StreamlitApiTests(TestCase):
     def test_api_requires_a_signed_in_customer_and_admin(self):
         self.assertEqual(self.client.get('/api/jobs/').status_code, 401)
         self.assertEqual(self.client.get('/api/admin/jobs/').status_code, 401)
+
+    @patch.dict(os.environ, {'JOBGENIE_INITIAL_ADMIN_PASSWORD': 'secure-admin-password'})
+    def test_render_admin_bootstrap_creates_admin_once(self):
+        call_command('bootstrap_render_admin')
+        admin = Customer.objects.get(username='admin')
+        self.assertTrue(admin.check_password('secure-admin-password'))
+
+        os.environ.pop('JOBGENIE_INITIAL_ADMIN_PASSWORD')
+        call_command('bootstrap_render_admin')
+        self.assertEqual(Customer.objects.filter(username='admin').count(), 1)
+
+    @patch.dict(os.environ, {}, clear=False)
+    def test_render_admin_bootstrap_requires_a_password(self):
+        os.environ.pop('JOBGENIE_INITIAL_ADMIN_PASSWORD', None)
+        with self.assertRaises(CommandError):
+            call_command('bootstrap_render_admin')
 
     def test_signup_and_login_create_a_csrf_protected_session(self):
         response = self.post_json('/api/auth/signup/', {

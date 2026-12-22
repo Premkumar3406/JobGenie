@@ -6,10 +6,15 @@ import streamlit as st
 
 
 def _base_url():
-    return os.environ.get(
-        "JOBGENIE_API_URL",
-        "http://127.0.0.1:8000",
-    ).rstrip("/")
+    configured_url = os.environ.get("JOBGENIE_API_URL")
+    if configured_url:
+        return configured_url.rstrip("/")
+
+    api_host = os.environ.get("JOBGENIE_API_HOST")
+    if api_host:
+        return f"https://{api_host}".rstrip("/")
+
+    return "http://127.0.0.1:8000"
 
 
 def _store_cookies(session):
