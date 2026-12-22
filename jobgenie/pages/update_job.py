@@ -3,10 +3,10 @@ import streamlit as st
 import requests
 from datetime import date, datetime
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
+from api_client import api_request
 
 st.set_page_config(
-    page_title="Update Job Notification | JobGenie",
+    page_title="Update Job Notification | JOBGENIE",
     page_icon="💼",
     layout="wide"
 )
@@ -15,16 +15,16 @@ st.set_page_config(
 
 username = st.session_state.get("username", "")
 
-if not username:
+if not username or not st.session_state.get("is_admin"):
     st.warning("Please log in to access the admin panel.")
     st.stop()
 
-job_id = st.session_state.get("selected_job_id")
+job_id = st.session_state.get("selected_job_id") or st.query_params.get("job_id")
 
 if not job_id:
     st.error("No job selected. Please select a job to update.")
     if st.button("Back to Manage Jobs"):
-        st.switch_page("pages/manage_job.py")
+        st.switch_page("pages/show_jobs.py")
     st.stop()
 
 # ---------------- PAGE HEADER ----------------
@@ -38,7 +38,7 @@ col1, col2 = st.columns(2)
 
 with col1:
     if st.button("⬅ Back to Manage Jobs", use_container_width=True):
-        st.switch_page("pages/manage_job.py")
+        st.switch_page("pages/show_jobs.py")
 
 with col2:
     if st.button("🏠 Admin Dashboard", use_container_width=True):
@@ -49,10 +49,7 @@ st.divider()
 # ---------------- FETCH EXISTING JOB ----------------
 
 try:
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/admin/jobs/{job_id}/",
-        timeout=15
-    )
+    response = api_request("GET", f"/api/admin/jobs/{job_id}/")
 
     response.raise_for_status()
     data = response.json()
@@ -240,10 +237,10 @@ if submitted:
         }
 
         try:
-            update_response = requests.put(
-                f"{DJANGO_BASE_URL}/api/admin/jobs/{job_id}/",
+            update_response = api_request(
+                "PUT",
+                f"/api/admin/jobs/{job_id}/update/",
                 json=updated_data,
-                timeout=15
             )
 
             update_response.raise_for_status()
@@ -252,7 +249,7 @@ if submitted:
 
             st.session_state.pop("selected_job_id", None)
 
-            st.switch_page("pages/manage_job.py")
+            st.switch_page("pages/show_jobs.py")
 
         except requests.RequestException as e:
 

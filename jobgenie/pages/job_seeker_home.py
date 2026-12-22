@@ -1,57 +1,293 @@
 
 import streamlit as st
 import requests
-import pandas as pd
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
+from api_client import api_request, clear_auth_state
+from chatbot_component import render_chatbot_launcher
+from job_listing_component import render_job_notifications
 
 st.set_page_config(
-    page_title="Job Seeker Dashboard | JobGenie",
+    page_title="Job Seeker Dashboard | JOBGENIE",
     page_icon="💼",
     layout="wide"
 )
+
+st.markdown("""
+<style>
+:root {
+    --jg-ink: #172b4d;
+    --jg-text: #263445;
+    --jg-muted: #5e6c84;
+    --jg-blue: #0a66c2;
+    --jg-border: #d9e2ec;
+    --jg-background: #f3f6f8;
+    --jg-surface: #fff;
+    --jg-control-hover: #f0f7ff;
+    --jg-primary-hover: #084f96;
+    --jg-shadow: rgba(23, 43, 77, .035);
+}
+
+.stApp {
+    background: var(--jg-background);
+    color: var(--jg-text);
+    font-family: "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+.stApp p, .stApp label {
+    color: var(--jg-text);
+}
+
+header, footer, #MainMenu,
+section[data-testid="stSidebar"],
+[data-testid="collapsedControl"] {
+    display: none !important;
+    visibility: hidden;
+}
+
+.block-container {
+    max-width: 1440px;
+    padding: 1.25rem 1.25rem 2.5rem;
+}
+
+.dashboard-brand {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin-bottom: .85rem;
+    color: var(--jg-ink);
+    font-size: .9rem;
+    font-weight: 750;
+    letter-spacing: .045em;
+}
+
+.dashboard-brand-mark {
+    display: inline-flex;
+    width: 1.65rem;
+    height: 1.65rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: .4rem;
+    background: var(--jg-blue);
+    color: #fff;
+    font-size: 1rem;
+}
+
+.dashboard-brand-label {
+    color: var(--jg-muted);
+    font-size: .68rem;
+    font-weight: 600;
+    letter-spacing: .11em;
+}
+
+h1 {
+    margin: 0 0 .2rem !important;
+    color: var(--jg-ink) !important;
+    font-size: 1.8rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -.025em;
+}
+
+h2, h3 {
+    color: var(--jg-ink) !important;
+    font-weight: 650 !important;
+}
+
+h3 {
+    font-size: 1rem !important;
+}
+
+[data-testid="stCaptionContainer"] p {
+    color: var(--jg-muted);
+    font-size: .78rem;
+}
+
+div[data-testid="stForm"] {
+    padding: .8rem 1rem;
+    border: 1px solid var(--jg-border);
+    border-radius: 12px;
+    background: var(--jg-surface);
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    padding: .55rem .75rem;
+    border-color: var(--jg-border) !important;
+    border-radius: 12px !important;
+    background: var(--jg-surface);
+    box-shadow: 0 2px 6px var(--jg-shadow);
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMarkdownContainer"] p {
+    font-size: .88rem;
+}
+
+div.stButton > button,
+div[data-testid="stFormSubmitButton"] > button,
+div[data-testid="stLinkButton"] > a {
+    min-height: 2.15rem;
+    border-radius: 8px;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+div.stButton > button {
+    border: 1px solid var(--jg-border) !important;
+    background: var(--jg-surface) !important;
+    color: var(--jg-ink) !important;
+}
+
+div.stButton > button p {
+    color: var(--jg-ink) !important;
+}
+
+div.stButton > button:hover {
+    border-color: var(--jg-blue) !important;
+    background: var(--jg-control-hover) !important;
+    color: var(--jg-blue) !important;
+}
+
+div.stButton > button:hover p {
+    color: var(--jg-blue) !important;
+}
+
+div[data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type {
+    background: var(--jg-blue) !important;
+}
+
+div[data-testid="stFormSubmitButton"] > button,
+div[data-testid="stLinkButton"] > a {
+    border-color: var(--jg-blue) !important;
+    background: var(--jg-blue) !important;
+    color: #fff !important;
+}
+
+div[data-testid="stFormSubmitButton"] > button p,
+div[data-testid="stLinkButton"] > a p {
+    color: #fff !important;
+}
+
+div[data-testid="stFormSubmitButton"] > button:hover,
+div[data-testid="stLinkButton"] > a:hover {
+    border-color: var(--jg-primary-hover) !important;
+    background: var(--jg-primary-hover) !important;
+    color: #fff !important;
+}
+
+input, textarea,
+div[data-baseweb="select"] > div {
+    border-color: var(--jg-border) !important;
+    background: var(--jg-surface) !important;
+    color: var(--jg-text) !important;
+}
+
+hr {
+    margin: .45rem 0 !important;
+    border-color: var(--jg-border) !important;
+}
+
+@media (max-width: 700px) {
+    .block-container {
+        padding: .8rem .7rem 1.5rem;
+    }
+
+    h1 {
+        font-size: 1.5rem !important;
+    }
+
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        padding: .45rem .55rem;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+if st.session_state.get("dashboard_dark_mode", False):
+    st.markdown("""
+    <style>
+    :root {
+        --jg-ink: #e6edf7;
+        --jg-text: #d7e0ed;
+        --jg-muted: #a4b3c7;
+        --jg-blue: #69b4ff;
+        --jg-border: #35445a;
+        --jg-background: #101927;
+        --jg-surface: #192638;
+        --jg-control-hover: #24364b;
+        --jg-primary-hover: #378bd5;
+        --jg-shadow: rgba(0, 0, 0, .15);
+    }
+
+    .stApp, [data-testid="stAppViewContainer"] {
+        background: var(--jg-background);
+        color: var(--jg-text);
+    }
+
+    div[data-testid="stForm"],
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background: var(--jg-surface);
+    }
+
+    div[data-testid="stAlert"] {
+        border-color: var(--jg-border);
+        background: var(--jg-surface);
+        color: var(--jg-text);
+    }
+    </style>
+    """, unsafe_allow_html=True)
 
 # ---------------- SESSION DATA ----------------
 
 username = st.session_state.get("username", "")
 
-if not username:
-    st.warning("Please log in to access your dashboard.")
+if not username or st.session_state.get("is_admin") is True:
+    st.warning("Please sign in with a job seeker account to access this dashboard.")
     st.stop()
 
+brand_col, theme_col = st.columns([5, 1], vertical_alignment="center")
+
+with brand_col:
+    st.markdown(
+    '<div class="dashboard-brand">'
+    '<span class="dashboard-brand-mark">J</span>'
+    '<span>JOBGENIE</span>'
+    '<span class="dashboard-brand-label">CAREER DASHBOARD</span>'
+    '</div>',
+    unsafe_allow_html=True,
+    )
+
+with theme_col:
+    st.toggle("Dark mode", key="dashboard_dark_mode")
+
 st.title(f"Welcome, {username}!")
-st.caption("Explore live job alerts and track your career opportunities")
+st.caption("Discover relevant roles, save opportunities, and track your applications.")
 
 # ---------------- NAVIGATION ----------------
 
 col1, col2, col3 = st.columns(3)
 
 with col1:
-    if st.button("⭐ SAVED JOBS", use_container_width=True):
+    if st.button("⭐ Saved jobs", use_container_width=True):
         st.switch_page("pages/saved_jobs.py")
 
 with col2:
-    if st.button("📋 MY APPLICATIONS", use_container_width=True):
+    if st.button("📋 My applications", use_container_width=True):
         st.switch_page("pages/application_history.py")
 
 with col3:
-    if st.button("🚪 LOG OUT", use_container_width=True):
+    if st.button("Sign out", use_container_width=True):
         try:
-            requests.post(
-                f"{DJANGO_BASE_URL}/api/logout/",
-                timeout=10
-            )
+            response = api_request("POST", "/api/auth/logout/")
+            response.raise_for_status()
+            clear_auth_state()
+            st.switch_page("landingpage.py")
         except requests.RequestException:
-            pass
-
-        st.session_state.clear()
-        st.switch_page("app.py")
+            st.error("Unable to sign out. Please try again.")
 
 st.divider()
 
 # ---------------- SEARCH AND FILTER ----------------
 
-st.subheader("Search & Filter Job Notifications")
+st.subheader("Find your next opportunity")
+st.caption("Search by role, company, location, or skills. Narrow results by experience and job type.")
 
 with st.form("job_search_form"):
 
@@ -89,6 +325,9 @@ with st.form("job_search_form"):
         use_container_width=True
     )
 
+if search_clicked:
+    st.session_state["arbeitnow_page"] = 1
+
 # ---------------- FETCH JOBS ----------------
 
 params = {
@@ -99,13 +338,11 @@ params = {
     "employment_type": employment_type
 }
 
-# The endpoint below is an assumed API route.
-# It must be created in your Django backend.
 try:
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/jobs/",
+    response = api_request(
+        "GET",
+        "/api/jobs/",
         params=params,
-        timeout=15
     )
     response.raise_for_status()
 
@@ -113,10 +350,14 @@ try:
 
     if isinstance(data, dict):
         jobs = data.get("jobs", [])
+        arbeitnow_jobs = data.get("arbeitnow_jobs", [])
+        arbeitnow_error = data.get("arbeitnow_error")
         saved_job_ids = data.get("saved_job_ids", [])
         applied_job_ids = data.get("applied_job_ids", [])
     else:
         jobs = data
+        arbeitnow_jobs = []
+        arbeitnow_error = None
         saved_job_ids = []
         applied_job_ids = []
 
@@ -131,128 +372,84 @@ except requests.RequestException as e:
 
 # ---------------- JOB NOTIFICATIONS ----------------
 
-st.subheader(f"Latest Job Notifications ({len(jobs)})")
+if arbeitnow_error:
+    st.warning(arbeitnow_error)
 
-if not jobs:
-    st.info(
-        "No job notifications matched your criteria. "
-        "Try adjusting your search filters."
-    )
+render_job_notifications(
+    jobs,
+    role="job_seeker",
+    saved_job_ids=saved_job_ids,
+    applied_job_ids=applied_job_ids,
+)
 
-else:
+st.subheader(f"More opportunities · Arbeitnow ({len(arbeitnow_jobs)})")
+st.caption(
+    "Live external listings. Applications are submitted on the employer's site."
+)
+st.markdown("[Browse more jobs on Arbeitnow](https://www.arbeitnow.com)")
 
-    for job in jobs:
+if not arbeitnow_jobs and not arbeitnow_error:
+    st.info("No Arbeitnow jobs matched your search filters.")
 
-        job_id = job.get("id")
+page_size = 25
+page_count = max(1, (len(arbeitnow_jobs) + page_size - 1) // page_size)
+page_number = min(
+    max(st.session_state.get("arbeitnow_page", 1), 1),
+    page_count,
+)
+st.session_state["arbeitnow_page"] = page_number
 
-        job_title = job.get("job_title", "")
-        company_name = job.get("company_name", "")
-        company_logo = job.get("company_logo", "")
-        job_role = job.get("job_role", "")
-        required_skills = job.get("required_skills", "")
-        job_location = job.get("job_location", "")
-        employment = job.get("employment_type", "")
-        experience_required = job.get("experience_required", "")
-        salary_package = job.get("salary_package", "")
-        deadline = job.get("application_deadline") or "Ongoing"
-        status = job.get("job_status", "")
+if page_count > 1:
+    previous_col, page_col, next_col = st.columns([1, 2, 1])
+    with previous_col:
+        if st.button("Previous", disabled=page_number == 1, key="arbeitnow_previous"):
+            st.session_state["arbeitnow_page"] = page_number - 1
+            st.rerun()
+    with page_col:
+        first_result = (page_number - 1) * page_size + 1
+        last_result = min(page_number * page_size, len(arbeitnow_jobs))
+        st.caption(
+            f"Showing {first_result}-{last_result} of {len(arbeitnow_jobs)}"
+        )
+    with next_col:
+        if st.button(
+            "Next",
+            disabled=page_number == page_count,
+            key="arbeitnow_next",
+        ):
+            st.session_state["arbeitnow_page"] = page_number + 1
+            st.rerun()
 
-        is_saved = job_id in saved_job_ids
-        is_applied = job_id in applied_job_ids
+start_index = (page_number - 1) * page_size
+visible_arbeitnow_jobs = arbeitnow_jobs[start_index:start_index + page_size]
 
-        with st.container(border=True):
+for job in visible_arbeitnow_jobs:
+    with st.container(border=True):
+        st.markdown(f"### {job.get('job_title', 'Job opportunity')}")
+        st.text(job.get("company_name", ""))
+        st.caption(
+            f"Arbeitnow · {job.get('job_location', 'Location not specified')} · "
+            f"{job.get('employment_type', 'Employment type not specified')}"
+        )
 
-            # Job heading and logo
-            col1, col2 = st.columns([5, 1])
+        tags = job.get("required_skills")
+        if tags:
+            st.write(f"Skills / tags: {tags}")
+        st.caption(f"Posted: {job.get('posted_date') or 'Date not available'}")
 
-            with col1:
-                st.markdown(f"### {job_title}")
-                st.markdown(f"**{company_name}**")
+        description = job.get("job_description")
+        if description:
+            with st.expander("Job description"):
+                st.text(description)
 
-            with col2:
-                if company_logo:
-                    st.image(company_logo, width=90)
+        apply_link = job.get("apply_link")
+        if apply_link:
+            st.link_button(
+                "Apply on Arbeitnow ↗",
+                apply_link,
+                use_container_width=True,
+            )
+        else:
+            st.info("The external application link is unavailable.")
 
-            st.divider()
-
-            # Job information
-            col1, col2, col3 = st.columns(3)
-
-            with col1:
-                st.markdown("**Role & Skills**")
-                st.write(job_role)
-                st.caption(f"Skills: {required_skills[:45]}")
-
-            with col2:
-                st.markdown("**Location & Type**")
-                st.write(job_location)
-                st.write(f"Employment: {employment}")
-
-            with col3:
-                st.markdown("**Experience & Salary**")
-                st.write(experience_required)
-                st.write(f"Salary: {salary_package}")
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-                st.caption(f"Application Deadline: {deadline}")
-
-            with col2:
-                st.caption(f"Job Status: {status}")
-
-            st.divider()
-
-            # ---------------- OPERATIONS ----------------
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                if st.button(
-                    "View Details",
-                    key=f"details_{job_id}",
-                    use_container_width=True
-                ):
-                    st.query_params["job_id"] = str(job_id)
-                    st.switch_page("pages/job_details.py")
-
-            with c2:
-
-                if is_saved:
-                    st.success("⭐ Saved")
-
-                else:
-                    if st.button(
-                        "⭐ Save Job",
-                        key=f"save_{job_id}",
-                        use_container_width=True
-                    ):
-                        try:
-                            result = requests.post(
-                                f"{DJANGO_BASE_URL}/api/jobs/{job_id}/save/",
-                                json={"username": username},
-                                timeout=15
-                            )
-                            result.raise_for_status()
-                            st.success("Job saved successfully!")
-                            st.rerun()
-
-                        except requests.RequestException:
-                            st.error("Unable to save job.")
-
-            with c3:
-
-                if is_applied:
-                    st.info("You already applied for this job")
-
-                elif status != "Active":
-                    st.error("Applications closed")
-
-                else:
-                    if st.button(
-                        "Apply Now",
-                        key=f"apply_{job_id}",
-                        use_container_width=True
-                    ):
-                        st.session_state["selected_job_id"] = job_id
-                        st.switch_page("pages/apply_job.py")
+render_chatbot_launcher()

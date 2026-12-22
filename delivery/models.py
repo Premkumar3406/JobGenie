@@ -2,6 +2,7 @@ import secrets
 
 from django.contrib.auth.hashers import check_password as verify_password
 from django.contrib.auth.hashers import make_password
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
 # Create your models here.
@@ -88,6 +89,11 @@ class JobApplication(models.Model):
     applicant_email = models.EmailField(max_length=254, blank=True, default='')
     applicant_mobile = models.CharField(max_length=30, blank=True, default='')
     applicant_address = models.TextField(blank=True, default='')
+    resume = models.FileField(
+        upload_to='resumes/%Y/%m/',
+        blank=True,
+        validators=[FileExtensionValidator(['pdf', 'docx'])],
+    )
     applied_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -100,3 +106,19 @@ class JobApplication(models.Model):
 
     def __str__(self):
         return f"{self.customer.username} applied for {self.job.job_title}"
+
+
+class JobOpening(models.Model):
+    job = models.ForeignKey(
+        JobNotification,
+        on_delete=models.CASCADE,
+        related_name='specialized_openings',
+    )
+    name = models.CharField(max_length=200)
+    description = models.TextField()
+    price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    remote_friendly = models.BooleanField(default=False)
+    picture = models.URLField(max_length=500, blank=True, default='')
+
+    def __str__(self):
+        return f"{self.name} ({self.job.job_title})"

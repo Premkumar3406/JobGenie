@@ -1,11 +1,34 @@
+# Python
 __pycache__/
 *.py[cod]
-*.sqlite3
-.env
-.env.*
-!.env.example
-.venv/
+*.pyo
+
+# Virtual environments
 venv/
+env/
 myenv/
-staticfiles/
+yenv/
+
+# Django
+*.log
+db.sqlite3
 media/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Environment variables
+.env
+
+# Pytest
+.pytest_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

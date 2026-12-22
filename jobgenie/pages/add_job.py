@@ -3,14 +3,14 @@ import streamlit as st
 import requests
 from datetime import date
 
+from api_client import api_request
+
 # -------------------------------
 # Configuration
 # -------------------------------
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
-
 st.set_page_config(
-    page_title="Post Job Notification | JobGenie",
+    page_title="Post Job Notification | JOBGENIE",
     page_icon="💼",
     layout="wide"
 )
@@ -68,6 +68,10 @@ st.markdown(
 )
 
 st.divider()
+
+if not st.session_state.get("username") or not st.session_state.get("is_admin"):
+    st.warning("Please sign in with an administrator account.")
+    st.stop()
 
 # -------------------------------
 # Job Notification Form
@@ -206,15 +210,16 @@ if submit:
         }
 
         try:
-            response = requests.post(
-                f"{DJANGO_BASE_URL}/api/add-job/",
+            response = api_request(
+                "POST",
+                "/api/admin/jobs/create/",
                 json=job_data,
-                timeout=15
             )
 
-            if response.status_code in [200, 201]:
+            if response.status_code == 201:
                 st.success("✅ Job notification posted successfully!")
                 st.balloons()
+                st.switch_page("pages/show_jobs.py")
 
             else:
                 st.error(f"Failed to post job: {response.text}")
@@ -232,4 +237,4 @@ if submit:
 st.divider()
 
 if st.button("⬅ Back to Admin Dashboard"):
-    st.switch_page("admin_home.py")
+    st.switch_page("pages/admin_home.py")

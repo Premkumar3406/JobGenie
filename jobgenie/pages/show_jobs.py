@@ -2,10 +2,10 @@
 import streamlit as st
 import requests
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
+from api_client import api_request, clear_auth_state
 
 st.set_page_config(
-    page_title="Manage Job Notifications | JobGenie",
+    page_title="Manage Job Notifications | JOBGENIE",
     page_icon="💼",
     layout="wide"
 )
@@ -14,7 +14,7 @@ st.set_page_config(
 
 username = st.session_state.get("username", "")
 
-if not username:
+if not username or not st.session_state.get("is_admin"):
     st.warning("Please log in to access the admin panel.")
     st.stop()
 
@@ -33,7 +33,7 @@ col1, col2, col3 = st.columns(3)
 
 with col1:
     if st.button("➕ POST NEW JOB", use_container_width=True):
-        st.switch_page("pages/post_job.py")
+        st.switch_page("pages/add_job.py")
 
 with col2:
     if st.button("🏠 ADMIN DASHBOARD", use_container_width=True):
@@ -42,26 +42,19 @@ with col2:
 with col3:
     if st.button("🚪 LOG OUT", use_container_width=True):
         try:
-            requests.post(
-                f"{DJANGO_BASE_URL}/api/logout/",
-                timeout=10
-            )
-        except requests.RequestException:
-            pass
-
-        st.session_state.clear()
-        st.switch_page("app.py")
+            response = api_request("POST", "/api/auth/logout/")
+            response.raise_for_status()
+            clear_auth_state()
+            st.switch_page("landingpage.py")
+        except requests.RequestException as error:
+            st.error(f"Unable to sign out: {error}")
 
 st.divider()
 
 # ---------------- FETCH JOB LIST ----------------
 
-# Assumed API endpoint. It must be implemented in Django.
 try:
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/admin/jobs/",
-        timeout=15
-    )
+    response = api_request("GET", "/api/admin/jobs/")
 
     response.raise_for_status()
     data = response.json()
@@ -91,7 +84,7 @@ if not job_list:
     st.info("No job notifications posted yet.")
 
     if st.button("Post the First Job"):
-        st.switch_page("pages/post_job.py")
+        st.switch_page("pages/add_job.py")
 
 else:
 
@@ -175,7 +168,7 @@ else:
 
             # ---------------- ADMIN OPERATIONS ----------------
 
-            c1, c2, c3 = st.columns(3)
+            c1, c2, c3, c4 = st.columns(4)
 
             # UPDATE JOB
             with c1:
@@ -212,7 +205,16 @@ else:
 
                     st.query_params["job_id"] = str(job_id)
 
-                    st.switch_page("pages/admin_candidates.py")
+                    st.switch_page("pages/admin_candidate.py")
+
+            with c4:
+                if st.button(
+                    "🧩 Manage Openings",
+                    key=f"openings_{job_id}",
+                    use_container_width=True,
+                ):
+                    st.session_state["selected_job_id"] = job_id
+                    st.switch_page("pages/manage_job.py")
 
             # ---------------- DELETE CONFIRMATION ----------------
 
@@ -233,9 +235,9 @@ else:
                     ):
 
                         try:
-                            delete_response = requests.delete(
-                                f"{DJANGO_BASE_URL}/api/admin/jobs/{job_id}/",
-                                timeout=15
+                            delete_response = api_request(
+                                "DELETE",
+                                f"/api/admin/jobs/{job_id}/delete/",
                             )
 
                             delete_response.raise_for_status()

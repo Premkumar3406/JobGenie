@@ -2,18 +2,18 @@
 import streamlit as st
 import requests
 
+from api_client import api_request
+
 # ----------------------------------
 # Page Configuration
 # ----------------------------------
 
 st.set_page_config(
-    page_title="Apply for Job | JobGenie",
+    page_title="Apply for Job | JOBGENIE",
     page_icon="💼",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
-
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
 
 # ----------------------------------
 # Custom CSS
@@ -60,7 +60,7 @@ div.stFormSubmitButton > button {
 # Get Job Information
 # ----------------------------------
 
-job_id = st.query_params.get("job_id")
+job_id = st.session_state.get("selected_job_id") or st.query_params.get("job_id")
 username = st.session_state.get("username", "")
 
 if not job_id:
@@ -74,10 +74,7 @@ if not job_id:
 
 try:
 
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/jobs/{job_id}/",
-        timeout=10
-    )
+    response = api_request("GET", f"/api/jobs/{job_id}/")
 
     if response.status_code != 200:
         st.error("Unable to fetch job details.")
@@ -87,6 +84,14 @@ try:
 
 except requests.exceptions.RequestException as e:
     st.error(f"Unable to connect to Django: {e}")
+    st.stop()
+
+try:
+    profile_response = api_request("GET", "/api/session/")
+    profile_response.raise_for_status()
+    profile = profile_response.json()
+except requests.exceptions.RequestException as e:
+    st.error(f"Unable to load your account details: {e}")
     st.stop()
 
 
@@ -99,7 +104,7 @@ header_col1, header_col2 = st.columns([4, 1])
 with header_col1:
 
     st.markdown(
-        '<p class="eyebrow">Jobgenie / Job application</p>',
+        '<p class="eyebrow">JOBGENIE / Job application</p>',
         unsafe_allow_html=True
     )
 
@@ -136,32 +141,31 @@ with st.form("apply_job_form"):
 
     applicant_name = st.text_input(
         "Full Name *",
+        value=profile.get("username", ""),
         placeholder="Enter your full name"
     )
 
     applicant_email = st.text_input(
         "Email Address *",
+        value=profile.get("email", ""),
         placeholder="Enter your email address"
     )
 
     applicant_mobile = st.text_input(
         "Mobile Number *",
+        value=profile.get("mobile", ""),
         placeholder="Enter your mobile number"
+    )
+    applicant_resume = st.file_uploader(
+        "Upload Resume (PDF, DOCX) *",
+        type=["pdf", "docx"],
+        help="Upload your resume in PDF or DOCX format (10 MB maximum)."
     )
 
     applicant_address = st.text_area(
         "Address *",
+        value=profile.get("address", ""),
         placeholder="Enter your current address"
-    )
-
-    resume_url = st.text_input(
-        "Resume URL",
-        placeholder="Enter your resume link (if required)"
-    )
-
-    cover_letter = st.text_area(
-        "Cover Letter",
-        placeholder="Tell us why you are suitable for this role..."
     )
 
     submit_application = st.form_submit_button(
@@ -176,17 +180,18 @@ with st.form("apply_job_form"):
 
 if submit_application:
 
-    if not all([
+    if applicant_email.strip() and "@" not in applicant_email:
+        st.error("Please enter a valid email address.")
+
+    elif not all([
         applicant_name.strip(),
         applicant_email.strip(),
         applicant_mobile.strip(),
-        applicant_address.strip()
+        applicant_address.strip(),
+        applicant_resume,
     ]):
 
-        st.error("Please fill in all required fields.")
-
-    elif "@" not in applicant_email:
-        st.error("Please enter a valid email address.")
+        st.error("Please complete all required fields and upload your resume.")
 
     else:
 
@@ -195,16 +200,21 @@ if submit_application:
             "applicant_email": applicant_email,
             "applicant_mobile": applicant_mobile,
             "applicant_address": applicant_address,
-            "resume_url": resume_url,
-            "cover_letter": cover_letter
         }
 
         try:
 
-            application_response = requests.post(
-                f"{DJANGO_BASE_URL}/api/jobs/{job_id}/apply/",
-                json=application_data,
-                timeout=15
+            application_response = api_request(
+                "POST",
+                f"/api/jobs/{job_id}/apply/",
+                data=application_data,
+                files={
+                    "resume": (
+                        applicant_resume.name,
+                        applicant_resume.getvalue(),
+                        applicant_resume.type or "application/octet-stream",
+                    )
+                },
             )
 
             if application_response.status_code in [200, 201]:

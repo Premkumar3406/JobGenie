@@ -1,13 +1,13 @@
 
 import streamlit as st
 import requests
-import pandas as pd
+
+from api_client import api_request
+from streamlit_helpers import render_table
 
 # ----------------------------------
 # Configuration
 # ----------------------------------
-
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
 
 st.set_page_config(
     page_title="Job Details | Openings & Applicants",
@@ -59,7 +59,11 @@ st.markdown("""
 # Get Job ID
 # ----------------------------------
 
-job_id = st.query_params.get("job_id")
+if not st.session_state.get("username") or not st.session_state.get("is_admin"):
+    st.warning("Please sign in with an administrator account.")
+    st.stop()
+
+job_id = st.session_state.get("selected_job_id") or st.query_params.get("job_id")
 
 if not job_id:
     st.error("Job ID not found. Please select a job first.")
@@ -71,10 +75,7 @@ if not job_id:
 # ----------------------------------
 
 try:
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/jobs/{job_id}/",
-        timeout=10
-    )
+    response = api_request("GET", f"/api/jobs/{job_id}/")
 
     if response.status_code != 200:
         st.error("Unable to fetch job details.")
@@ -123,7 +124,7 @@ with nav1:
 
 with nav2:
     if st.button("📋 ALL POSTED JOBS", use_container_width=True):
-        st.switch_page("pages/manage_jobs.py")
+        st.switch_page("pages/show_jobs.py")
 
 with nav3:
     if st.button("🏠 ADMIN DASHBOARD", use_container_width=True):
@@ -146,37 +147,20 @@ st.markdown(
 )
 
 if applications:
-
-    application_data = []
-
-    for app in applications:
-
-        user = app.get("user", {})
-
-        application_data.append({
-            "Applicant": user.get("username", "N/A"),
-            "Email": app.get(
-                "applicant_email",
-                user.get("email", "N/A")
-            ),
-            "Mobile": app.get(
-                "applicant_mobile",
-                user.get("mobile", "N/A")
-            ),
-            "Location": app.get(
-                "applicant_address",
-                user.get("address", "N/A")
-            ),
-            "Applied Date": app.get("applied_at", "N/A"),
-            "Status": app.get("status", "Pending")
-        })
-
-    df_applications = pd.DataFrame(application_data)
-
-    st.dataframe(
-        df_applications,
-        use_container_width=True,
-        hide_index=True
+    render_table(
+        ["Applicant", "Email", "Mobile", "Location", "Applied date", "Status"],
+        [
+            (
+                app.get("customer", {}).get("username", "N/A"),
+                app.get("applicant_email") or app.get("customer", {}).get("email", "N/A"),
+                app.get("applicant_mobile") or app.get("customer", {}).get("mobile", "N/A"),
+                app.get("applicant_address") or app.get("customer", {}).get("address", "N/A"),
+                app.get("applied_at", "N/A"),
+                app.get("status", "Pending"),
+            )
+            for app in applications
+        ],
+        [2, 2, 2, 2, 3, 1],
     )
 
 else:
@@ -225,7 +209,7 @@ if item_list:
                     f"**Base Package:** ₹{item.get('price', 0):,}"
                 )
 
-                remote = item.get("vegeterian", False)
+                remote = item.get("remote_friendly", False)
 
                 st.write(
                     f"**Remote Friendly:** {'Yes' if remote else 'No'}"
@@ -303,16 +287,16 @@ if submit_track:
             "name": name,
             "description": description,
             "price": price,
-            "vegeterian": remote_friendly,
+            "remote_friendly": remote_friendly,
             "picture": picture
         }
 
         try:
 
-            add_response = requests.post(
-                f"{DJANGO_BASE_URL}/api/jobs/{job_id}/add-opening/",
+            add_response = api_request(
+                "POST",
+                f"/api/jobs/{job_id}/add-opening/",
                 json=track_data,
-                timeout=15
             )
 
             if add_response.status_code in [200, 201]:

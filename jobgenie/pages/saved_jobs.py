@@ -1,12 +1,11 @@
 
 import streamlit as st
 import requests
-import pandas as pd
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
+from api_client import api_request, clear_auth_state
 
 st.set_page_config(
-    page_title="Saved Jobs | JobGenie",
+    page_title="Saved Jobs | JOBGENIE",
     page_icon="⭐",
     layout="wide"
 )
@@ -33,27 +32,19 @@ with col1:
 with col2:
     if st.button("🚪 LOG OUT"):
         try:
-            requests.post(
-                f"{DJANGO_BASE_URL}/api/logout/",
-                timeout=10
-            )
-        except requests.RequestException:
-            pass
-
-        st.session_state.clear()
-        st.switch_page("app.py")
+            response = api_request("POST", "/api/auth/logout/")
+            response.raise_for_status()
+            clear_auth_state()
+            st.switch_page("landingpage.py")
+        except requests.RequestException as error:
+            st.error(f"Unable to sign out: {error}")
 
 st.divider()
 
 # ---------------- FETCH SAVED JOBS ----------------
 
-# Assumed API endpoint. Connect this to your actual Django URL/view.
 try:
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/saved-jobs/",
-        params={"username": username},
-        timeout=15
-    )
+    response = api_request("GET", "/api/saved-jobs/")
 
     response.raise_for_status()
     data = response.json()
@@ -162,7 +153,7 @@ else:
                     use_container_width=True
                 ):
                     st.query_params["job_id"] = str(job_id)
-                    st.switch_page("pages/job_details.py")
+                    st.switch_page("pages/view_job.py")
 
             with c2:
 
@@ -183,10 +174,9 @@ else:
                 ):
 
                     try:
-                        remove_response = requests.post(
-                            f"{DJANGO_BASE_URL}/api/saved-jobs/{saved_id}/remove/",
-                            json={"username": username},
-                            timeout=15
+                        remove_response = api_request(
+                            "POST",
+                            f"/api/saved-jobs/{saved_id}/remove/",
                         )
 
                         remove_response.raise_for_status()

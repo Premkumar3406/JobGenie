@@ -3,10 +3,10 @@ import streamlit as st
 import requests
 from datetime import datetime
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
+from api_client import api_request, clear_auth_state
 
 st.set_page_config(
-    page_title="Job Details | JobGenie",
+    page_title="Job Details | JOBGENIE",
     page_icon="💼",
     layout="wide"
 )
@@ -14,6 +14,7 @@ st.set_page_config(
 # ---------------- USER SESSION ----------------
 
 username = st.session_state.get("username", "")
+is_admin = st.session_state.get("is_admin") is True
 
 if not username:
     st.warning("Please log in to view job details.")
@@ -32,42 +33,49 @@ if not job_id:
 
 # ---------------- NAVIGATION ----------------
 
-col1, col2, col3, col4 = st.columns(4)
-
-with col1:
-    if st.button("⬅ BACK TO JOBS", use_container_width=True):
-        st.switch_page("pages/show_jobs.py")
-
-with col2:
-    if st.button("⭐ SAVED JOBS", use_container_width=True):
-        st.switch_page("pages/saved_jobs.py")
-
-with col3:
-    if st.button("📋 MY APPLICATIONS", use_container_width=True):
-        st.switch_page("pages/my_applications.py")
-
-with col4:
-    if st.button("🚪 LOG OUT", use_container_width=True):
-        try:
-            requests.post(
-                f"{DJANGO_BASE_URL}/api/logout/",
-                timeout=10
-            )
-        except requests.RequestException:
-            pass
-
-        st.session_state.clear()
-        st.switch_page("app.py")
+if is_admin:
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        if st.button("⬅ ADMIN DASHBOARD", use_container_width=True):
+            st.switch_page("pages/admin_home.py")
+    with col2:
+        if st.button("📋 ALL JOBS", use_container_width=True):
+            st.switch_page("pages/show_jobs.py")
+    with col3:
+        if st.button("👥 VIEW APPLICANTS", use_container_width=True):
+            st.query_params["job_id"] = str(job_id)
+            st.switch_page("pages/admin_candidate.py")
+    with col4:
+        if st.button("✏️ UPDATE JOB", use_container_width=True):
+            st.session_state["selected_job_id"] = job_id
+            st.switch_page("pages/update_job.py")
+else:
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        if st.button("⬅ BACK TO JOBS", use_container_width=True):
+            st.switch_page("pages/job_seeker_home.py")
+    with col2:
+        if st.button("⭐ SAVED JOBS", use_container_width=True):
+            st.switch_page("pages/saved_jobs.py")
+    with col3:
+        if st.button("📋 MY APPLICATIONS", use_container_width=True):
+            st.switch_page("pages/application_history.py")
+    with col4:
+        if st.button("🚪 LOG OUT", use_container_width=True):
+            try:
+                response = api_request("POST", "/api/auth/logout/")
+                response.raise_for_status()
+                clear_auth_state()
+                st.switch_page("landingpage.py")
+            except requests.RequestException as error:
+                st.error(f"Unable to sign out: {error}")
 
 st.divider()
 
 # ---------------- FETCH JOB DETAILS ----------------
 
 try:
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/jobs/{job_id}/",
-        timeout=15
-    )
+    response = api_request("GET", f"/api/jobs/{job_id}/")
 
     response.raise_for_status()
     data = response.json()
@@ -186,71 +194,43 @@ st.divider()
 
 st.subheader("📄 Full Job Description")
 
-st.markdown(
-    f"""
-    <div style="
-        background-color: #f1f5f9;
-        padding: 20px;
-        border-radius: 10px;
-        border: 1px solid #cbd5e1;
-        line-height: 1.7;
-        white-space: pre-wrap;
-        color: #1e293b;
-    ">
-    {job.get('job_description', 'No description available.')}
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+with st.container(border=True):
+    st.text(job.get("job_description", "No description available."))
 
 st.divider()
 
-# ---------------- APPLY / BOOKMARK ACTIONS ----------------
+# ---------------- ROLE-SPECIFIC ACTIONS ----------------
 
-st.subheader("🚀 Application Actions")
+if is_admin:
+    if st.button("👥 View Applicants for This Job", use_container_width=True):
+        st.query_params["job_id"] = str(job_id)
+        st.switch_page("pages/admin_candidate.py")
+else:
+    st.subheader("🚀 Application Actions")
 
-col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2)
 
-with col1:
+    with col1:
+        if is_applied:
+            st.success("✅ Already Applied")
+        else:
+            if st.button("Apply for This Job", use_container_width=True):
+                st.session_state["selected_job_id"] = job_id
+                st.switch_page("pages/apply_job.py")
 
-    if is_applied:
-        st.success("✅ Already Applied")
-    else:
-        if st.button("Apply for This Job", use_container_width=True):
-
-            try:
-                apply_response = requests.post(
-                    f"{DJANGO_BASE_URL}/api/jobs/{job_id}/apply/",
-                    timeout=15
-                )
-
-                apply_response.raise_for_status()
-
-                st.success("Application submitted successfully!")
-                st.rerun()
-
-            except requests.RequestException as e:
-                st.error("Unable to submit application.")
-                st.caption(str(e))
-
-with col2:
-
-    if is_saved:
-        st.success("⭐ Bookmarked in Saved Jobs")
-    else:
-        if st.button("⭐ Save / Bookmark Job", use_container_width=True):
-
-            try:
-                save_response = requests.post(
-                    f"{DJANGO_BASE_URL}/api/jobs/{job_id}/save/",
-                    timeout=15
-                )
-
-                save_response.raise_for_status()
-
-                st.success("Job saved successfully!")
-                st.rerun()
-
-            except requests.RequestException as e:
-                st.error("Unable to save this job.")
-                st.caption(str(e))
+    with col2:
+        if is_saved:
+            st.success("⭐ Bookmarked in Saved Jobs")
+        else:
+            if st.button("⭐ Save / Bookmark Job", use_container_width=True):
+                try:
+                    save_response = api_request(
+                        "POST",
+                        f"/api/jobs/{job_id}/save/",
+                    )
+                    save_response.raise_for_status()
+                    st.success("Job saved successfully!")
+                    st.rerun()
+                except requests.RequestException as error:
+                    st.error("Unable to save this job.")
+                    st.caption(str(error))

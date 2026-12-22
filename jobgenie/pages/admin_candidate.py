@@ -1,20 +1,20 @@
 
 import streamlit as st
 import requests
-import pandas as pd
+
+from api_client import api_request
+from streamlit_helpers import render_table
 
 # ----------------------------------
 # Page Configuration
 # ----------------------------------
 
 st.set_page_config(
-    page_title="Candidate Profiles | JobGenie",
+    page_title="Candidate Profiles | JOBGENIE",
     page_icon="👥",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
-
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
 
 # ----------------------------------
 # Custom CSS
@@ -60,6 +60,10 @@ div.stButton > button {
 # Get Optional Job ID
 # ----------------------------------
 
+if not st.session_state.get("username") or not st.session_state.get("is_admin"):
+    st.warning("Please sign in with an administrator account.")
+    st.stop()
+
 job_id = st.query_params.get("job_id")
 
 job = None
@@ -74,28 +78,20 @@ try:
 
     if job_id:
 
-        response = requests.get(
-            f"{DJANGO_BASE_URL}/api/admin/candidates/?job_id={job_id}",
-            timeout=10
+        response = api_request(
+            "GET",
+            "/api/admin/candidates/",
+            params={"job_id": job_id},
         )
 
     else:
 
-        response = requests.get(
-            f"{DJANGO_BASE_URL}/api/admin/candidates/",
-            timeout=10
-        )
+        response = api_request("GET", "/api/admin/candidates/")
 
-    if response.status_code == 200:
-
-        data = response.json()
-
-        job = data.get("job")
-        applications = data.get("applications", [])
-
-    else:
-
-        st.error("Unable to fetch candidate profiles.")
+    response.raise_for_status()
+    data = response.json()
+    job = data.get("job")
+    applications = data.get("applications", [])
 
 except requests.exceptions.ConnectionError:
 
@@ -104,6 +100,7 @@ except requests.exceptions.ConnectionError:
 except requests.exceptions.RequestException as e:
 
     st.error(f"Error fetching candidate profiles: {e}")
+    st.stop()
 
 
 # ----------------------------------
@@ -115,7 +112,7 @@ header_col1, header_col2 = st.columns([4, 1])
 with header_col1:
 
     st.markdown(
-        '<p class="eyebrow">Jobgenie / Administration</p>',
+        '<p class="eyebrow">JOBGENIE / Administration</p>',
         unsafe_allow_html=True
     )
 
@@ -159,57 +156,59 @@ st.divider()
 st.subheader("👥 Candidate Applications")
 
 if applications:
-
-    candidate_data = []
-
-    for application in applications:
-
-        customer = application.get("customer") or application.get("user") or {}
-
-        job_details = application.get("job", {})
-
-        candidate_name = application.get(
-            "applicant_name"
-        ) or customer.get("username", "N/A")
-
-        candidate_email = application.get(
-            "applicant_email"
-        ) or customer.get("email", "N/A")
-
-        candidate_mobile = application.get(
-            "applicant_mobile"
-        ) or customer.get("mobile", "N/A")
-
-        candidate_address = application.get(
-            "applicant_address"
-        ) or customer.get("address", "N/A")
-
-        candidate_data.append({
-
-            "Candidate": candidate_name,
-
-            "Contact": f"{candidate_email}\n{candidate_mobile}",
-
-            "Address": candidate_address,
-
-            "Applied for": (
-                f'{job_details.get("job_title", "N/A")}\n'
-                f'{job_details.get("company_name", "N/A")}'
-            ),
-
-            "Application date": application.get(
-                "applied_at", "N/A"
+    render_table(
+        ["Candidate", "Contact", "Address", "Applied for","Resume", "Application date"],
+        [
+            (
+                application.get("applicant_name")
+                or application.get("customer", {}).get("username", "N/A"),
+                (
+                    f"{application.get('applicant_email') or application.get('customer', {}).get('email', 'N/A')}\n"
+                    f"{application.get('applicant_mobile') or application.get('customer', {}).get('mobile', 'N/A')}"
+                ),
+                application.get("applicant_address")
+                or application.get("customer", {}).get("address", "N/A"),
+                (
+                    f"{application.get('job', {}).get('job_title', 'N/A')}\n"
+                    f"{application.get('job', {}).get('company_name', 'N/A')}"
+                ),
+                "Available" if application.get("resume_url") else "Not provided",
+                application.get("applied_at", "N/A"),
             )
-
-        })
-
-    df = pd.DataFrame(candidate_data)
-
-    st.dataframe(
-        df,
-        use_container_width=True,
-        hide_index=True
+            for application in applications
+        ],
+        [2, 2, 2, 3, 2],
     )
+    for application in applications:
+        if not application.get("resume_url"):
+            continue
+        candidate_name = (
+            application.get("applicant_name")
+            or application.get("customer", {}).get("username", "Candidate")
+        )
+        with st.expander(f"Resume: {candidate_name}"):
+            if st.button(
+                "Prepare resume download",
+                key=f"prepare_resume_{application['id']}",
+            ):
+                try:
+                    resume_response = api_request(
+                        "GET",
+                        application["resume_url"],
+                    )
+                    resume_response.raise_for_status()
+                    st.download_button(
+                        "Download resume",
+                        data=resume_response.content,
+                        file_name=application.get("resume_name") or "resume",
+                        mime=resume_response.headers.get(
+                            "Content-Type",
+                            "application/octet-stream",
+                        ),
+                        key=f"download_resume_{application['id']}",
+                    )
+                except requests.exceptions.RequestException as e:
+                    st.error(f"Unable to download resume: {e}")
 
 else:
 
@@ -235,4 +234,4 @@ st.divider()
 
 if st.button("📋 Manage posted jobs"):
 
-    st.switch_page("pages/manage_jobs.py")
+    st.switch_page("pages/show_jobs.py")

@@ -1,9 +1,12 @@
 
 import streamlit as st
+import requests
+
+from api_client import api_request
 
 # Page configuration
 st.set_page_config(
-    page_title="JOBify | Sign In",
+    page_title="JOBGENIE | Sign In",
     page_icon="💼",
     layout="centered"
 )
@@ -114,7 +117,7 @@ div[data-testid="stForm"] button:hover {
 
 st.markdown("""
 <div class="logo">
-    JOB<span>ify</span> 💼
+    JOB<span>GENIE</span> 💼
 </div>
 
 <div class="heading">
@@ -173,21 +176,37 @@ if signin_button:
         st.error("⚠️ Please enter both username and password.")
 
     else:
-        # Connect your database authentication here
-        st.success("Login form submitted successfully!")
-
-        st.info("Connect your Django user authentication or SQLite database to verify credentials.")
+        try:
+            response = api_request(
+                "POST",
+                "/api/auth/login/",
+                json={"username": username, "password": password},
+            )
+            result = response.json()
+            if response.ok:
+                st.session_state["username"] = result["username"]
+                st.session_state["is_admin"] = result["is_admin"]
+                target = (
+                    "pages/admin_home.py"
+                    if result["is_admin"]
+                    else "pages/job_seeker_home.py"
+                )
+                st.switch_page(target)
+            else:
+                st.error(result.get("error", "Invalid username or password."))
+        except requests.RequestException as error:
+            st.error(f"Unable to connect to the account service: {error}")
 
 if cancel_button:
-    st.session_state["signin_cancelled"] = True
-    st.info("Sign in cancelled. You can return to the home page.")
+    st.switch_page("landingpage.py")
 
 
 # ---------------- FOOTER ----------------
 
 st.markdown("""
 <div class="footer">
-    <p>Don't have an account? Create your JOBify account.</p>
-    <p>© 2026 JOBify | Where you meet your first job.</p>
+    <p>Don't have an account? Create your JOBGENIE account.</p>
+    <p>© 2026 JOBGENIE | Where you meet your first job.</p>
 </div>
 """, unsafe_allow_html=True)
+st.page_link("pages/signup.py", label="Create account")

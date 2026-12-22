@@ -1,7 +1,6 @@
 import streamlit as st
 
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
 TEAM_IMAGE = (
     "https://images.unsplash.com/photo-1521737711867-e3b97375f902"
     "?auto=format&fit=crop&w=1400&q=85"
@@ -245,17 +244,11 @@ with copy_col:
 
     signup_col, signin_col = st.columns(2, gap="small")
     with signup_col:
-        st.link_button(
-            "Get started",
-            f"{DJANGO_BASE_URL}/open_signup",
-            use_container_width=True,
-        )
+        if st.button("Get started", use_container_width=True):
+            st.switch_page("pages/signup.py")
     with signin_col:
-        st.link_button(
-            "Sign in",
-            f"{DJANGO_BASE_URL}/open_signin",
-            use_container_width=True,
-        )
+        if st.button("Sign in", use_container_width=True):
+            st.switch_page("pages/signin.py")
 
     st.markdown(
         '<p class="cta-note">Take the first step. Your future is waiting.</p>',

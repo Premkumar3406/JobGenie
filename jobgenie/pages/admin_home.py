@@ -1,16 +1,18 @@
 
 import streamlit as st
 import requests
-import pandas as pd
+
+from api_client import api_request, clear_auth_state
+from chatbot_component import render_chatbot_launcher
+from job_listing_component import render_job_notifications
+from streamlit_helpers import render_table
 
 # ----------------------------------
 # Configuration
 # ----------------------------------
 
-DJANGO_BASE_URL = "http://127.0.0.1:8000"
-
 st.set_page_config(
-    page_title="Admin Dashboard | JobGenie",
+    page_title="Admin Dashboard | JOBGENIE",
     page_icon="💼",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -30,7 +32,7 @@ st.markdown("""
 .block-container {
     padding-top: 2rem;
     padding-bottom: 2rem;
-    max-width: 1200px;
+    max-width: 1440px;
 }
 
 .eyebrow {
@@ -93,38 +95,32 @@ div.stButton > button {
 # Fetch Dashboard Data from Django
 # ----------------------------------
 
+if not st.session_state.get("username") or not st.session_state.get("is_admin"):
+    st.warning("Please sign in with an administrator account.")
+    st.stop()
+
 total_jobs = 0
 active_jobs = 0
 closed_jobs = 0
 total_candidates = 0
 recent_applications = []
+job_list = []
 
 try:
-    response = requests.get(
-        f"{DJANGO_BASE_URL}/api/admin-dashboard/",
-        timeout=10
-    )
-
-    if response.status_code == 200:
-        data = response.json()
-
-        total_jobs = data.get("total_jobs", 0)
-        active_jobs = data.get("active_jobs", 0)
-        closed_jobs = data.get("closed_jobs", 0)
-        total_candidates = data.get("total_candidates", 0)
-
-        recent_applications = data.get(
-            "recent_applications", []
-        )
-
-    else:
-        st.warning("Unable to fetch dashboard information.")
-
-except requests.exceptions.ConnectionError:
-    st.error("Django server is not running. Please start the backend.")
-
-except requests.exceptions.RequestException as e:
+    response = api_request("GET", "/api/admin-dashboard/")
+    response.raise_for_status()
+    data = response.json()
+    total_jobs = data.get("total_jobs", 0)
+    active_jobs = data.get("active_jobs", 0)
+    closed_jobs = data.get("closed_jobs", 0)
+    total_candidates = data.get("total_candidates", 0)
+    recent_applications = data.get("recent_applications", [])
+    jobs_response = api_request("GET", "/api/admin/jobs/")
+    jobs_response.raise_for_status()
+    job_list = jobs_response.json().get("jobList", [])
+except requests.RequestException as e:
     st.error(f"Error fetching dashboard data: {e}")
+    st.stop()
 
 
 # ----------------------------------
@@ -136,7 +132,7 @@ header_col1, header_col2 = st.columns([5, 1])
 with header_col1:
 
     st.markdown(
-        '<p class="eyebrow">Jobgenie / Administration</p>',
+        '<p class="eyebrow">JOBGENIE / Administration</p>',
         unsafe_allow_html=True
     )
 
@@ -155,8 +151,13 @@ with header_col1:
 with header_col2:
 
     if st.button("Logout", use_container_width=True):
-        st.session_state["logged_in"] = False
-        st.switch_page("app.py")
+        try:
+            response = api_request("POST", "/api/auth/logout/")
+            response.raise_for_status()
+            clear_auth_state()
+            st.switch_page("landingpage.py")
+        except requests.RequestException as error:
+            st.error(f"Unable to sign out: {error}")
 
 
 st.divider()
@@ -216,15 +217,24 @@ action1, action2, action3 = st.columns(3)
 
 with action1:
     if st.button("➕ Post a new job", use_container_width=True):
-        st.switch_page("add_job.py")
+        st.switch_page("pages/add_job.py")
 
 with action2:
     if st.button("📋 Manage posted jobs", use_container_width=True):
-        st.switch_page("manage_jobs.py")
+        st.switch_page("pages/show_jobs.py")
 
 with action3:
     if st.button("👥 View candidate profiles", use_container_width=True):
-        st.switch_page("admin_candidates.py")
+        st.switch_page("pages/admin_candidate.py")
+
+st.divider()
+
+
+# ----------------------------------
+# Latest Job Notifications
+# ----------------------------------
+
+render_job_notifications(job_list, role="admin")
 
 
 st.divider()
@@ -240,51 +250,25 @@ st.markdown(
 )
 
 if recent_applications:
-
-    application_rows = []
-
-    for application in recent_applications:
-
-        candidate_name = application.get(
-            "applicant_name",
-            application.get("customer", {}).get("username", "N/A")
-        )
-
-        candidate_email = application.get(
-            "applicant_email",
-            application.get("customer", {}).get("email", "N/A")
-        )
-
-        candidate_mobile = application.get(
-            "applicant_mobile",
-            application.get("customer", {}).get("mobile", "N/A")
-        )
-
-        job_title = application.get(
-            "job", {}
-        ).get("job_title", "N/A")
-
-        company_name = application.get(
-            "job", {}
-        ).get("company_name", "N/A")
-
-        applied_at = application.get(
-            "applied_at", "N/A"
-        )
-
-        application_rows.append({
-            "Candidate": candidate_name,
-            "Contact": f"{candidate_email}\n{candidate_mobile}",
-            "Applied for": f"{job_title}\n{company_name}",
-            "Application date": applied_at
-        })
-
-    df = pd.DataFrame(application_rows)
-
-    st.dataframe(
-        df,
-        use_container_width=True,
-        hide_index=True
+    render_table(
+        ["Candidate", "Contact", "Applied for", "Application date"],
+        [
+            (
+                application.get("applicant_name")
+                or application.get("customer", {}).get("username", "N/A"),
+                (
+                    f"{application.get('applicant_email') or application.get('customer', {}).get('email', 'N/A')}\n"
+                    f"{application.get('applicant_mobile') or application.get('customer', {}).get('mobile', 'N/A')}"
+                ),
+                (
+                    f"{application.get('job', {}).get('job_title', 'N/A')}\n"
+                    f"{application.get('job', {}).get('company_name', 'N/A')}"
+                ),
+                application.get("applied_at", "N/A"),
+            )
+            for application in recent_applications
+        ],
+        [2, 3, 3, 2],
     )
 
 else:
@@ -300,4 +284,6 @@ else:
 # ----------------------------------
 
 if st.button("View all candidate profiles"):
-    st.switch_page("admin_candidates.py")
+    st.switch_page("pages/admin_candidate.py")
+
+render_chatbot_launcher()

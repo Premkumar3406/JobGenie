@@ -1,11 +1,14 @@
 
 import streamlit as st
 import re
+import requests
+
+from api_client import api_request
 
 # ---------------- PAGE CONFIGURATION ----------------
 
 st.set_page_config(
-    page_title="JOBify | Sign Up",
+    page_title="JOBGENIE | Sign Up",
     page_icon="💼",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -126,7 +129,7 @@ div[data-testid="stForm"] button:hover {
 
 st.markdown("""
 <div class="logo">
-    JOB<span>ify</span> 💼
+    JOB<span>GENIE</span> 💼
 </div>
 
 <div class="heading">
@@ -134,7 +137,7 @@ st.markdown("""
 </div>
 
 <div class="subtitle">
-    Join JOBify and take the first step towards your dream career.
+    Join JOBGENIE and take the first step towards your dream career.
 </div>
 """, unsafe_allow_html=True)
 
@@ -208,20 +211,36 @@ if signup_button:
         st.error("Please enter a valid 10-digit mobile number.")
 
     else:
-        st.success("🎉 Registration details validated successfully!")
-
-        st.info(
-            "Your registration form is ready. "
-            "Connect SQLite or Django authentication "
-            "to save your account."
-        )
+        try:
+            response = api_request(
+                "POST",
+                "/api/auth/signup/",
+                json={
+                    "username": username,
+                    "password": password,
+                    "email": email,
+                    "mobile": mobile,
+                    "address": address,
+                },
+            )
+            result = response.json()
+            if response.status_code == 201:
+                st.success("Account created. Please sign in.")
+                st.switch_page("pages/signin.py")
+            else:
+                errors = result.get("errors", {})
+                st.error(" ".join(str(message) for message in errors.values())
+                         or result.get("error", "Unable to create account."))
+        except requests.RequestException as error:
+            st.error(f"Unable to connect to the account service: {error}")
 
 
 # ---------------- FOOTER ----------------
 
 st.markdown("""
 <div class="footer">
-    <p>Already have an account? Sign in to JOBify.</p>
-    <p>© 2026 JOBify | Where you meet your first job.</p>
+    <p>Already have an account? Sign in to JOBGENIE.</p>
+    <p>© 2026 JOBGENIE | Where you meet your first job.</p>
 </div>
 """, unsafe_allow_html=True)
+st.page_link("pages/signin.py", label="Sign in")

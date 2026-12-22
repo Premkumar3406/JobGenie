@@ -6,7 +6,7 @@ import streamlit as st
 # ----------------------------------
 
 st.set_page_config(
-    page_title="Application Submitted | JobGenie",
+    page_title="Application Submitted | JOBGENIE",
     page_icon="✅",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -86,7 +86,7 @@ username = st.session_state.get("username", "")
 # ----------------------------------
 
 st.markdown(
-    '<p class="eyebrow">Jobgenie / Job application</p>',
+    '<p class="eyebrow">JOBGENIE / Job application</p>',
     unsafe_allow_html=True
 )
 
@@ -112,14 +112,8 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-st.markdown(
-    f"""
-    <div class="dashboard-welcome">
-        Your application for <strong>{job_title}</strong>
-        at <strong>{company_name}</strong> has been received.
-    </div>
-    """,
-    unsafe_allow_html=True
+st.write(
+    f"Your application for **{job_title}** at **{company_name}** has been received."
 )
 
 st.divider()

@@ -1,2 +1,7 @@
 Django==6.1.3
 streamlit>=1.68,<2
+requests>=2.31,<3
+
+# Test Cases
+pytest>=8.0,<10
+

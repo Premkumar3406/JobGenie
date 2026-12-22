@@ -24,6 +24,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Set DJANGO_SECRET_KEY in the environment for deployments.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or get_random_secret_key()
+# Override this when the Streamlit app is hosted outside the local default.
+JOBGENIE_STREAMLIT_URL = os.environ.get(
+    "JOBGENIE_STREAMLIT_URL",
+    "http://127.0.0.1:8501",
+).rstrip("/")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -41,6 +46,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'delivery',
+    'ai_assistant',
 ]
 
 MIDDLEWARE = [
@@ -119,6 +125,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 
 # Email
