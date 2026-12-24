@@ -3,14 +3,26 @@ from urllib.parse import urlsplit
 
 import requests
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
+
+
+def _secret_value(name):
+    try:
+        return st.secrets.get(name)
+    except StreamlitSecretNotFoundError:
+        return None
 
 
 def _base_url():
-    configured_url = os.environ.get("JOBGENIE_API_URL")
+    configured_url = os.environ.get("JOBGENIE_API_URL") or _secret_value(
+        "JOBGENIE_API_URL"
+    )
     if configured_url:
         return configured_url.rstrip("/")
 
-    api_host = os.environ.get("JOBGENIE_API_HOST")
+    api_host = os.environ.get("JOBGENIE_API_HOST") or _secret_value(
+        "JOBGENIE_API_HOST"
+    )
     if api_host:
         return f"https://{api_host}".rstrip("/")
 

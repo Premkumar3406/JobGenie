@@ -49,6 +49,28 @@ weights to download. The frontend defaults to the Django API at
 `http://127.0.0.1:8000`. Set `JOBGENIE_API_URL` if the API runs elsewhere.
 No Hugging Face model is loaded or required.
 
+## Deploy
+
+The Streamlit frontend and Django API are separate services in production.
+Deploy the included `render.yaml` as a Render Blueprint to create both services.
+When prompted, set `JOBGENIE_INITIAL_ADMIN_PASSWORD` to a password with at
+least 12 characters. Render configures the API host for the frontend when both
+services are deployed from this Blueprint.
+
+If the frontend is hosted on Streamlit Community Cloud instead, deploy the
+Django API separately (for example, with the `jobgenie-api` service in
+`render.yaml`), then add the API's public HTTPS URL to the Streamlit app's
+**Settings → Secrets**:
+
+```toml
+JOBGENIE_API_URL = "https://your-jobgenie-api-host"
+```
+
+Use the API service's actual public hostname, without a trailing slash. The
+frontend cannot use `127.0.0.1` or `localhost` to reach a separately hosted API.
+To check the API deployment, open `https://your-jobgenie-api-host/api/csrf/`;
+a healthy service returns JSON containing a CSRF token.
+
 ## Application resumes
 
 Job seekers must upload a PDF or DOCX resume (maximum 10 MB) when applying.
