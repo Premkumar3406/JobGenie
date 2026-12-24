@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: starter
     buildCommand: pip install -r jobgenie/requirements.txt
-    startCommand: cd jobgenie && python manage.py migrate --noinput && python manage.py bootstrap_render_admin && gunicorn jobgenie.wsgi:application --bind 0.0.0.0:$PORT --workers 1
+    startCommand: python manage.py migrate --noinput && python manage.py bootstrap_render_admin && gunicorn jobgenie.wsgi:application --bind 0.0.0.0:$PORT --workers 1
     healthCheckPath: /api/csrf/
     disk:
       name: jobgenie-data
