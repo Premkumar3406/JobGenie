@@ -51,11 +51,7 @@ if RENDER_EXTERNAL_HOSTNAME:
 # Override this when the Streamlit app is hosted outside the local default.
 JOBGENIE_STREAMLIT_URL = os.environ.get(
     "JOBGENIE_STREAMLIT_URL",
-    (
-        f"https://{os.environ['JOBGENIE_STREAMLIT_HOST']}"
-        if os.environ.get("JOBGENIE_STREAMLIT_HOST")
-        else "http://127.0.0.1:8501"
-    ),
+    "http://127.0.0.1:8501"
 ).rstrip("/")
 
 # Application definition
